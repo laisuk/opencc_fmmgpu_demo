@@ -1,0 +1,12 @@
+# Local and editor files
+.vscode/
+.idea/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Do not import source workspaces or development caches
+/target/
+/node_modules/
+/.cargo/

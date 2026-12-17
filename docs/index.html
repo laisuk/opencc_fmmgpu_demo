@@ -1,0 +1,1608 @@
+<!doctype html>
+<!-- Adapted from opencc-fmmseg-wasm, Copyright (c) 2026 Laisuk, MIT. -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OpenCC WebGPU — CJK Conversion Tool</title>
+
+    <style>
+        :root {
+            color-scheme: light;
+            --page: #f5f7fb;
+            --surface: #ffffff;
+            --surface-soft: #f8faff;
+            --text: #17243a;
+            --muted: #65748b;
+            --border: #dfe5ee;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --accent-soft: #eaf1ff;
+            --shadow: 0 8px 28px rgba(28, 47, 83, .055);
+            --editor-bg: #fff;
+            --editor-gutter: #f8faff;
+            --editor-line: #a0aec0;
+            --focus: rgba(37, 99, 235, .24);
+        }
+
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+            --page: #0d1421;
+            --surface: #151f30;
+            --surface-soft: #1b2940;
+            --text: #e8eef9;
+            --muted: #a2b1c8;
+            --border: #304158;
+            --accent: #80aaff;
+            --accent-hover: #a4c2ff;
+            --accent-soft: #213a60;
+            --shadow: 0 8px 30px rgba(0, 0, 0, .18);
+            --editor-bg: #151f30;
+            --editor-gutter: #19273a;
+            --editor-line: #8194af;
+            --focus: rgba(128, 170, 255, .3);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--page);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .app-shell {
+            max-width: 1480px;
+            margin: 0 auto;
+            padding: 28px clamp(14px, 3vw, 42px) 48px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: clamp(23px, 2.6vw, 30px);
+            letter-spacing: -.035em;
+            line-height: 1.25;
+        }
+
+        .brand p {
+            margin: 5px 0 0;
+            color: var(--muted);
+        }
+
+        .brand-mark {
+            color: var(--accent);
+        }
+
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: var(--shadow);
+        }
+
+        .section-heading {
+            margin: 0 0 14px;
+            font-size: 16px;
+            font-weight: 650;
+        }
+
+        .config-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .config-row select {
+            min-width: 160px;
+        }
+
+        .config-description {
+            color: var(--muted);
+        }
+
+        .editor-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 18px;
+            margin: 18px 0;
+        }
+
+        .editor-grid > .panel + .panel {
+            margin-top: 0;
+        }
+
+        .editor-panel {
+            min-width: 0;
+        }
+
+        .editor-header {
+            display: flex;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .editor-header h3 {
+            margin: 0;
+            font-size: 17px;
+        }
+
+        .char-count {
+            color: var(--muted);
+            font-weight: 400;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        button, select {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+            padding: 8px 12px;
+            border-radius: 9px;
+            border: 1px solid var(--border);
+            background: var(--surface-soft);
+            color: var(--text);
+            font-weight: 550;
+            transition: background .15s, border-color .15s;
+        }
+
+        button:hover:not(:disabled) {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        button:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+        }
+
+        button.primary {
+            background: #2563eb;
+            color: white;
+            border-color: #2563eb;
+            padding-inline: 24px;
+        }
+
+        button.primary:hover:not(:disabled) {
+            background: #1d4ed8;
+            border-color: #1d4ed8;
+        }
+
+        .theme-toggle {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        select {
+            padding: 8px 30px 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            color: var(--text);
+            background: var(--surface);
+            max-width: 100%;
+        }
+
+        button:focus-visible, select:focus-visible, input:focus-visible, .file-drop:focus-visible {
+            outline: 3px solid var(--focus);
+            outline-offset: 2px;
+        }
+
+        .dictionary-heading, .dictionary-fields, .dictionary-actions, .dictionary-entries-heading {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .dictionary-heading {
+            margin-bottom: 12px;
+        }
+
+        .dictionary-heading h3 {
+            margin: 0;
+        }
+
+        .dictionary-entries-heading {
+            margin-top: 12px;
+        }
+
+        .dictionary-status {
+            border-radius: 999px;
+            padding: 3px 10px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 12px;
+            overflow-wrap: anywhere;
+        }
+
+        .dictionary-help {
+            color: var(--muted);
+        }
+
+        .dictionary-card {
+            min-width: 0;
+            padding: 14px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface-soft);
+        }
+
+        .dictionary-fields label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dictionary-remove {
+            color: #f87171;
+        }
+
+        /*.dictionary-remove:hover {*/
+        /*    color: #fca5a5;*/
+        /*    border-color: #f87171;*/
+        /*}*/
+
+        .dictionary-card textarea {
+            display: block;
+            width: 100%;
+            min-height: 130px;
+            margin-top: 10px;
+            padding: 10px;
+            resize: vertical;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: var(--editor-bg);
+            color: var(--text);
+            font: 14px/1.5 ui-monospace, monospace;
+            tab-size: 4;
+        }
+
+        .dictionary-card textarea:focus-visible {
+            outline: 3px solid var(--focus);
+            outline-offset: 2px;
+        }
+
+        .editor-box {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            background: var(--editor-bg);
+        }
+
+        .cm-editor {
+            height: 360px;
+            font-size: 16px;
+            background: var(--editor-bg) !important;
+            color: var(--text) !important;
+        }
+
+        .cm-editor.cm-focused {
+            outline: 2px solid var(--accent);
+            outline-offset: -2px;
+        }
+
+        .cm-scroller {
+            overflow: auto;
+            font-family: Consolas, "Cascadia Code", "Microsoft YaHei", monospace;
+        }
+
+        .cm-editor .cm-content {
+            caret-color: var(--text);
+        }
+
+        .cm-editor .cm-cursor {
+            border-left-color: var(--text);
+        }
+
+        .cm-editor .cm-gutters {
+            background: var(--editor-gutter);
+            color: var(--editor-line);
+            border-right: 1px solid var(--border);
+        }
+
+        .cm-editor .cm-activeLine, .cm-editor .cm-activeLineGutter {
+            background: var(--accent-soft);
+        }
+
+        .cm-editor .cm-selectionBackground, .cm-editor.cm-focused .cm-selectionBackground,
+        .cm-editor .cm-content ::selection {
+            background: var(--focus) !important;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px 16px;
+        }
+
+        .controls label {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        input[type="checkbox"] {
+            accent-color: var(--accent);
+            width: 16px;
+            height: 16px;
+        }
+
+        .file-name {
+            color: var(--muted);
+            overflow-wrap: anywhere;
+        }
+
+        .file-actions {
+            margin-top: 14px;
+        }
+
+        .file-drop {
+            width: 100%;
+            margin-top: 18px;
+            padding: 28px 16px;
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            text-align: center;
+            cursor: pointer;
+            user-select: none;
+            background: var(--surface-soft);
+            transition: background .15s, border-color .15s;
+        }
+
+        .file-drop:disabled {
+            cursor: default;
+        }
+
+        .file-drop:hover:not(:disabled), .file-drop.dragover {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        pre {
+            margin: 0;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 15px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            color: var(--text);
+            font: 13px/1.6 Consolas, "Cascadia Code", monospace;
+        }
+
+        @media (max-width: 900px) {
+            .editor-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .cm-editor {
+                height: 300px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .app-shell {
+                padding: 16px 10px 30px;
+            }
+
+            .panel {
+                padding: 14px;
+                border-radius: 12px;
+            }
+
+            .topbar {
+                align-items: flex-start;
+            }
+
+            .cm-editor {
+                height: 240px;
+            }
+
+            .toolbar button {
+                padding: 7px 10px;
+            }
+
+            .brand h1 {
+                font-size: 21px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+            }
+        }
+
+        .pdf-options {
+            min-width: 0;
+            margin: .75rem 0;
+            border: 1px solid var(--border);
+            border-radius: .5rem;
+        }
+
+        .pdf-options .controls {
+            margin: .35rem 0;
+        }
+
+        .pdf-heading {
+            display: grid;
+            gap: .35rem;
+            width: min(100%, 32rem);
+        }
+
+        .pdf-heading input {
+            min-width: 0;
+        }
+
+        .pdf-heading input[aria-invalid="true"] {
+            border-color: currentColor;
+        }
+
+        .pdf-progress {
+            margin: .65rem 0;
+        }
+
+        .pdf-progress progress {
+            width: min(100%, 16rem);
+            accent-color: var(--accent);
+        }
+    </style>
+</head>
+
+<body>
+<div class="app-shell">
+    <header class="topbar">
+        <div class="brand">
+            <h1><span class="brand-mark">◈</span> OpenCC WebGPU</h1>
+            <p>CJK Conversion Tool · WebAssembly</p>
+        </div>
+        <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch color theme"
+                aria-pressed="false">☾ Dark
+        </button>
+    </header>
+
+    <section class="panel" aria-label="Conversion settings">
+        <div class="config-row">
+            <label for="config"><strong>&#x2699; Configuration</strong></label>
+            <select id="config"></select>
+            <span id="configDescription" class="config-description"></span>
+        </div>
+        <div class="controls">
+            <label for="backend">Backend</label>
+            <select id="backend">
+                <option value="auto">Auto</option>
+                <option value="gpu">WebGPU</option>
+                <option value="cpu">CPU</option>
+            </select>
+            <span id="backendStatus" role="status">Loading WASM…</span>
+        </div>
+    </section>
+
+    <div class="editor-grid">
+        <section class="panel editor-panel" aria-label="Input editor">
+            <div class="editor-header"><h3>Input</h3><span class="char-count">(<span id="inputCount">0</span> characters)</span>
+            </div>
+            <div class="toolbar">
+                <button id="pasteBtn">Paste</button>
+                <button id="normalizeBtn">Normalize Compat</button>
+                <button id="normalizeExtendedBtn">Normalize Extended</button>
+                <button id="gbMojibakeBtn">GB Mojibake</button>
+                <button id="clearInputBtn">&cross; Clear</button>
+            </div>
+            <div id="editor-left" class="editor-box"></div>
+        </section>
+        <section class="panel editor-panel" aria-label="Output editor">
+            <div class="editor-header"><h3>Output</h3><span class="char-count">(<span id="outputCount">0</span> characters)</span>
+            </div>
+            <div class="toolbar">
+                <button id="copyBtn">Copy</button>
+                <button id="deTofuBtn">DeTofu</button>
+                <button id="clearOutputBtn">&cross; Clear</button>
+                <button id="downloadOutputBtn">&DownArrowBar; Download</button>
+                <a id="outputDownloadLink" hidden></a>
+            </div>
+            <div id="editor-right" class="editor-box"></div>
+        </section>
+    </div>
+
+    <section class="panel" aria-label="Text conversion and file tools">
+        <div class="controls"><label><input type="checkbox" id="punctuation"> Convert punctuation</label>
+            <label><input type="checkbox" id="preserveIds"> Preserve IDS</label>
+        </div>
+        <div class="controls file-actions">
+            <input id="textFile" type="file"
+                   accept=".txt,.md,.epub,.docx,.odt,.pdf,text/plain,text/markdown,application/pdf" hidden>
+            <button id="openFileBtn">&UpArrowBar; Open File</button>
+            <button id="btn" class="primary" disabled>Convert →</button>
+            <span id="openedFileName" class="file-name"></span>
+        </div>
+        <div id="pdfOpenProgress" class="pdf-progress" aria-label="PDF extraction progress" hidden>
+            <div class="controls">
+                <progress aria-label="PDF extraction"></progress>
+                <span role="status"></span>
+                <button type="button">Cancel</button>
+            </div>
+        </div>
+        <fieldset class="pdf-options">
+            <legend>PDF extraction</legend>
+            <div class="controls">
+                <label><input id="pdf-page-headers" type="checkbox"> Add page headers</label>
+                <label><input id="pdf-reflow" type="checkbox" checked> CJK paragraph reflow</label>
+                <label><input id="pdf-compact" type="checkbox"> Compact paragraph spacing</label>
+                <label><input id="pdf-ignore-untrusted" type="checkbox"> Ignore untrusted PDF text</label>
+            </div>
+            <label class="pdf-heading" for="pdf-heading-regex">
+                Custom heading regex (optional)
+                <input id="pdf-heading-regex" type="text" spellcheck="false" aria-describedby="pdf-heading-feedback">
+            </label>
+            <span id="pdf-heading-feedback" role="status" hidden></span>
+        </fieldset>
+        <div class="controls encoding-row">
+            <label for="textEncoding">Text file encoding:</label>
+            <select id="textEncoding">
+                <option value="utf-8" selected>UTF-8</option>
+                <option value="utf-16le">UTF-16 LE</option>
+                <option value="utf-16be">UTF-16 BE</option>
+                <option value="utf-32le">UTF-32 LE</option>
+                <option value="utf-32be">UTF-32 BE</option>
+                <option value="gb18030">GB18030 / GBK</option>
+                <option value="big5">Big5</option>
+                <option value="shift_jis">Shift-JIS</option>
+            </select>
+        </div>
+        <div class="controls encoding-row">
+            <label>
+                <input type="checkbox" id="autoDetectDropEncoding" checked>
+                Auto-detect text encoding in Drop Zone
+            </label>
+            <label title="Convert the downloaded filename using the selected OpenCC configuration. PDF output uses .txt. Invalid Windows filenames are rejected.">
+                <input type="checkbox" id="convertFilename">
+                Convert filename
+            </label>
+        </div>
+        <input id="dropFile" type="file" accept=".txt,.md,.docx,.xlsx,.pptx,.odt,.ods,.odp,.epub,.pdf,application/pdf"
+               hidden>
+        <div id="dropArea">
+            <button id="textDrop" class="file-drop" type="button" disabled>
+                Select or drop a document or text file to convert
+                <small style="display:block; margin-top:6px">DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, TXT, MD, PDF (to
+                    UTF-8 TXT)</small>
+            </button>
+        </div>
+        <div id="pdfDropProgress" class="pdf-progress" aria-label="PDF conversion progress" hidden>
+            <div class="controls">
+                <progress aria-label="PDF conversion"></progress>
+                <span role="status"></span>
+                <button type="button">Cancel</button>
+            </div>
+        </div>
+        <div id="dropResult" class="controls" hidden>
+            <span id="dropResultName" class="file-name"></span>
+            <button id="dropDownloadBtn" type="button">Download converted file</button>
+        </div>
+        <button id="cancelDocument" type="button" hidden>Cancel document conversion</button>
+        <pre id="dropStatus" role="status" aria-live="polite" hidden></pre>
+    </section>
+
+    <section class="panel" aria-labelledby="dictionaryHeading">
+        <div class="dictionary-heading">
+            <h3 id="dictionaryHeading" class="section-heading">Custom Dictionaries</h3>
+            <span id="dictionaryStatus" class="dictionary-status" role="status" aria-live="polite">Default</span>
+        </div>
+        <p id="dictionaryHelp" class="dictionary-help">Enter source and target separated by a TAB (paste it or press Tab
+            in the entry box; Escape then Tab leaves it). Blank lines and # comments are ignored. The first target word
+            is used. Leave the target empty to delete a match. Each slot may appear once. Slots affect only
+            configurations that use
+            them.</p>
+        <div id="dictionaryCards"></div>
+        <div class="dictionary-actions">
+            <button id="addDictionaryBtn" type="button" disabled>&plus; Add New Custom Dictionary</button>
+            <button id="applyDictionariesBtn" type="button" class="primary" disabled>&check; Apply Dictionaries</button>
+            <button id="resetDictionariesBtn" type="button" disabled>&#x267B; Reset to Default</button>
+        </div>
+        <p class="dictionary-help">Edits are drafts until applied. Reset restores default dictionaries and retains draft
+            cards for editing.</p>
+    </section>
+
+    <section class="panel" aria-label="Status">
+        <h3 class="section-heading">Status</h3>
+        <pre id="out" role="status" aria-live="polite">Loading engine...</pre>
+    </section>
+</div>
+<script>
+    // Respect the OS theme unless the user explicitly selects one.
+    (() => {
+        const root = document.documentElement;
+        const button = document.getElementById('themeToggle');
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        let preference = null;
+        try {
+            preference = localStorage.getItem('opencc-theme');
+        } catch (_) { /* storage may be blocked */
+        }
+        if (preference !== 'light' && preference !== 'dark') preference = null;
+
+        function applyTheme() {
+            const dark = preference ? preference === 'dark' : media.matches;
+            root.dataset.theme = dark ? 'dark' : 'light';
+            button.textContent = dark ? '☀ Light' : '☾ Dark';
+            button.setAttribute('aria-pressed', String(dark));
+            button.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+        }
+
+        button.addEventListener('click', () => {
+            preference = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            try {
+                localStorage.setItem('opencc-theme', preference);
+            } catch (_) { /* optional */
+            }
+            applyTheme();
+        });
+        if (media.addEventListener) media.addEventListener('change', () => {
+            if (!preference) applyTheme();
+        });
+        else if (media.addListener) media.addListener(() => {
+            if (!preference) applyTheme();
+        });
+        applyTheme();
+    })();
+</script>
+<script type="module">
+    import init, {
+        OpenCCCpu, OpenCCGpu, getConfigs, getDictionarySlots, normalizeCompat,
+        normalizeCompatExtended, detofu, version, maxOfficeInputBytes
+    } from "./pkg/opencc_webgpu.js";
+    import {loadDocumentExtractor} from "./pdf-helper/load.js";
+    import {createPdfExtraction} from "./pdf-helper/pdfExtraction.js";
+    import {initializeBackend} from "./backend.js";
+    import {Annotation, EditorState, StateField} from "https://esm.sh/@codemirror/state";
+    import {EditorView, keymap, lineNumbers} from "https://esm.sh/@codemirror/view";
+    import {defaultKeymap, history, historyKeymap, isolateHistory} from "https://esm.sh/@codemirror/commands";
+    import {detectCjkEncoding} from "./cjkEncodingDetector.js";
+
+    const configInput = document.getElementById("config");
+    const configDescription = document.getElementById("configDescription");
+    const openedFileName = document.getElementById("openedFileName");
+    const downloadOutputBtn = document.getElementById("downloadOutputBtn");
+    const outputDownloadLink = document.getElementById("outputDownloadLink");
+    const out = document.getElementById("out");
+    const inputCount = document.getElementById("inputCount");
+    const outputCount = document.getElementById("outputCount");
+
+    const configDescriptions = {
+        s2t: "Simplified Chinese → Traditional Chinese",
+        t2s: "Traditional Chinese → Simplified Chinese",
+
+        s2tw: "Simplified Chinese → Traditional Chinese (Taiwan)",
+        s2twp: "Simplified Chinese → Traditional Chinese (Taiwan, phrases)",
+        tw2s: "Traditional Chinese (Taiwan) → Simplified Chinese",
+        tw2sp: "Traditional Chinese (Taiwan, phrases) → Simplified Chinese",
+
+        s2hk: "Simplified Chinese → Traditional Chinese (Hong Kong)",
+        s2hkp: "Simplified Chinese → Traditional Chinese (Hong Kong, phrases)",
+        hk2s: "Traditional Chinese (Hong Kong) → Simplified Chinese",
+        hk2sp: "Traditional Chinese (Hong Kong, phrases) → Simplified Chinese",
+
+        t2tw: "Traditional Chinese → Traditional Chinese (Taiwan)",
+        t2twp: "Traditional Chinese → Traditional Chinese (Taiwan, phrases)",
+        tw2t: "Traditional Chinese (Taiwan) → Traditional Chinese",
+        tw2tp: "Traditional Chinese (Taiwan, phrases) → Traditional Chinese",
+
+        t2hk: "Traditional Chinese → Traditional Chinese (Hong Kong)",
+        t2hkp: "Traditional Chinese → Traditional Chinese (Hong Kong, phrases)",
+        hk2t: "Traditional Chinese (Hong Kong) → Traditional Chinese",
+        hk2tp: "Traditional Chinese (Hong Kong, phrases) → Traditional Chinese",
+
+        t2jp: "Traditional Chinese → Japanese Shinjitai",
+        jp2t: "Japanese Shinjitai → Traditional Chinese",
+        s2seal: "Simplified Chinese → Small Seal Script",
+        t2seal: "Traditional Chinese → Small Seal Script",
+        seal2s: "Small Seal Script → Simplified Chinese",
+        seal2t: "Small Seal Script → Traditional Chinese"
+    };
+
+    function updateConfigDescription() {
+        configDescription.textContent =
+            configDescriptions[configInput.value] ?? "";
+    }
+
+    const dictionaryCards = document.getElementById("dictionaryCards");
+    const dictionaryStatus = document.getElementById("dictionaryStatus");
+    const addDictionaryBtn = document.getElementById("addDictionaryBtn");
+    const applyDictionariesBtn = document.getElementById("applyDictionariesBtn");
+    const resetDictionariesBtn = document.getElementById("resetDictionariesBtn");
+    let availableDictionarySlots = [];
+    let dictionaryCardId = 0;
+
+    function addDictionaryCard() {
+        const id = ++dictionaryCardId;
+        const card = document.createElement("div");
+        card.className = "dictionary-card";
+        card.innerHTML = `
+            <div class="dictionary-fields">
+                <strong>Dictionary ${id}</strong>
+                <label for="dictionarySlot${id}">Slot <select id="dictionarySlot${id}" class="dictionary-slot"></select></label>
+                <label for="dictionaryMode${id}">Mode <select id="dictionaryMode${id}" class="dictionary-mode"><option value="append">append</option><option value="override">override</option></select></label>
+                <button type="button" class="dictionary-remove" aria-label="Remove dictionary ${id}">&cross; Remove</button>
+            </div>
+            <div class="dictionary-entries-heading">
+                <label for="dictionaryPairs${id}">Entries</label>
+                <button type="button" class="dictionary-insert-tab">&RightArrowBar; Insert Tab at cursor</button>
+            </div>
+            <textarea id="dictionaryPairs${id}" aria-describedby="dictionaryHelp" spellcheck="false" placeholder="source&#9;target"></textarea>`;
+        card.dataset.dictionaryId = String(id);
+        const slotSelect = card.querySelector("select");
+        for (const slot of availableDictionarySlots) {
+            const option = document.createElement("option");
+            option.value = option.textContent = slot;
+            slotSelect.appendChild(option);
+        }
+        const used = new Set(Array.from(dictionaryCards.querySelectorAll(".dictionary-slot"), el => el.value));
+        slotSelect.value = availableDictionarySlots.find(slot => !used.has(slot)) ?? availableDictionarySlots[0];
+        card.querySelector("button").onclick = () => card.remove();
+        const textarea = card.querySelector("textarea");
+        const insertTabButton = card.querySelector(".dictionary-insert-tab");
+        // Keep the textarea selection when a pointer taps the button, including on mobile.
+        insertTabButton.addEventListener("pointerdown", event => event.preventDefault());
+        insertTabButton.addEventListener("click", () => {
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            textarea.focus({preventScroll: true});
+            textarea.setRangeText("\t", start, end, "end");
+        });
+        let escapeTab = false;
+        textarea.addEventListener("keydown", event => {
+            if (event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !escapeTab) {
+                event.preventDefault();
+                textarea.setRangeText("\t", textarea.selectionStart, textarea.selectionEnd, "end");
+            }
+            escapeTab = event.key === "Escape";
+        });
+        dictionaryCards.appendChild(card);
+        slotSelect.focus();
+    }
+
+    function parseDictionaryCards() {
+        const seen = new Set();
+        const specs = [];
+        for (const card of dictionaryCards.children) {
+            const prefix = `Dictionary ${card.dataset.dictionaryId}`;
+            const slot = card.querySelector(".dictionary-slot").value;
+            const mode = card.querySelector(".dictionary-mode").value;
+            if (!availableDictionarySlots.includes(slot)) throw new Error(`${prefix}: invalid slot: ${slot}`);
+            if (mode !== "append" && mode !== "override") throw new Error(`${prefix}: invalid mode: ${mode}`);
+            if (seen.has(slot)) throw new Error(`${prefix}: duplicate slot ${slot}. Use one card per slot.`);
+            seen.add(slot);
+            const pairs = [];
+            const lines = card.querySelector("textarea").value.split(/\r?\n/);
+            for (let i = 0; i < lines.length; i++) {
+                let line = lines[i];
+                if (i === 0 && line.charCodeAt(0) === 0xfeff) line = line.slice(1);
+                if (!line.trim() || line.trimStart().startsWith("#")) continue;
+                const tab = line.indexOf("\t");
+                if (tab < 0) throw new Error(`${prefix}, line ${i + 1}: missing TAB separator`);
+                const source = line.substring(0, tab).trim();
+                const target = line.substring(tab + 1).trim().split(/\s+/)[0] || "";
+                if (!source) throw new Error(`${prefix}, line ${i + 1}: empty source`);
+                pairs.push([source, target]);
+            }
+            if (!pairs.length) throw new Error(`${prefix}: no usable entries. Enter at least one source-TAB-target pair.`);
+            specs.push({slot, mode, pairs});
+        }
+        if (!specs.length) throw new Error("Add a dictionary before applying, or use Reset to Default.");
+        return specs;
+    }
+
+    const backend = document.getElementById("backend");
+    const backendStatus = document.getElementById("backendStatus");
+    const preserveIds = document.getElementById("preserveIds");
+    const convertBtn = document.getElementById("btn");
+    let cc = null;
+    let wasmMs;
+    let wasmReady = false;
+    let activeBackend = "";
+    let appliedSpecs = [];
+    let busy = false;
+    let outputDownloadUrl = null;
+    const textDrop = document.getElementById("textDrop");
+    const punctuationInput = document.getElementById("punctuation");
+    const convertFilename = document.getElementById("convertFilename");
+
+    function setBusy(value) {
+        busy = value;
+        backend.disabled = configInput.disabled = preserveIds.disabled = !wasmReady || value;
+        textDrop.disabled = convertBtn.disabled = !cc || value;
+        addDictionaryBtn.disabled = applyDictionariesBtn.disabled =
+            resetDictionariesBtn.disabled = !cc || value;
+        downloadOutputBtn.disabled = value;
+    }
+
+    function freeConverter(converter) {
+        if (converter) {
+            converter.dispose();
+            converter.free();
+        }
+    }
+
+    async function switchBackend() {
+        if (busy) return;
+        setBusy(true);
+        activeBackend = "";
+        backendStatus.textContent = "Initializing backend…";
+        const start = performance.now();
+        let replacement;
+        try {
+            const selected = await initializeBackend(backend.value, configInput.value, {
+                cpu: config => new OpenCCCpu(config),
+                gpu: config => OpenCCGpu.create(config)
+            });
+            replacement = selected.converter;
+            const backendMs = performance.now() - start;
+            replacement.setPreserveIds(preserveIds.checked);
+            if (appliedSpecs.length) await replacement.applyCustomDicts(appliedSpecs);
+            freeConverter(cc);
+            cc = replacement;
+            replacement = null;
+            activeBackend = selected.active;
+            backendStatus.textContent = activeBackend;
+            out.textContent = [
+                `OpenCC v${version()} · ${activeBackend}`,
+                `WASM initialization: ${wasmMs.toFixed(2)} ms`,
+                `Backend initialization: ${backendMs.toFixed(2)} ms`,
+                selected.fallback ? `WebGPU unavailable: ${selected.fallback.message ?? selected.fallback}` : ""
+            ].filter(Boolean).join("\n");
+        } catch (error) {
+            freeConverter(replacement);
+            freeConverter(cc);
+            cc = null;
+            backendStatus.textContent = "Unavailable";
+            out.textContent = `Backend initialization failed: ${error.message ?? error}`;
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function replaceDictionaries(reset = false) {
+        if (!cc || busy) return;
+        setBusy(true);
+        try {
+            const specs = reset ? [] : parseDictionaryCards();
+            const replacement = activeBackend === "WebGPU"
+                ? await OpenCCGpu.create(configInput.value) : new OpenCCCpu(configInput.value);
+            try {
+                replacement.setPreserveIds(preserveIds.checked);
+                if (specs.length) await replacement.applyCustomDicts(specs);
+            } catch (error) {
+                freeConverter(replacement);
+                throw error;
+            }
+            freeConverter(cc);
+            cc = replacement;
+            appliedSpecs = specs;
+            const entries = specs.reduce((sum, spec) => sum + spec.pairs.length, 0);
+            dictionaryStatus.textContent = reset ? "Default" : `Custom (${specs.length} slots · ${entries} entries)`;
+            out.textContent = reset ? "Default dictionaries restored." : "Custom dictionaries applied.";
+        } catch (error) {
+            out.textContent = `Dictionaries unchanged: ${error.message ?? error}`;
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    backend.onchange = switchBackend;
+    addDictionaryBtn.onclick = addDictionaryCard;
+    applyDictionariesBtn.onclick = () => replaceDictionaries();
+    resetDictionariesBtn.onclick = () => replaceDictionaries(true);
+    configInput.onchange = () => {
+        if (busy) return;
+        cc?.setConfig(configInput.value);
+        updateConfigDescription();
+    };
+    preserveIds.onchange = () => {
+        if (!busy) cc?.setPreserveIds(preserveIds.checked);
+    };
+
+    let openedTextFileName = "";
+    let openedTextFileBytes = null;
+    let inputRevision = 0;
+
+    function clearOpenedTextFile() {
+        openedTextFileName = "";
+        openedTextFileBytes = null;
+        openedFileName.textContent = "";
+    }
+
+    const replacementCharacterCount = Annotation.define();
+    const editorCharacterCount = StateField.define({
+        create(state) {
+            return countDocumentCodePoints(state.doc);
+        },
+        update(count, update) {
+            if (!update.docChanged) return count;
+
+            const oldDoc = update.startState.doc;
+            const newDoc = update.newDoc;
+            update.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+                if (fromA === 0 && toA === oldDoc.length) {
+                    count = update.annotation(replacementCharacterCount) ??
+                        countDocumentCodePoints(inserted);
+                    return;
+                }
+
+                // Range counts omit pairs that cross an edit boundary.
+                count += countDocumentCodePoints(inserted) -
+                    countDocumentCodePoints(oldDoc, fromA, toA) +
+                    countBoundaryPairs(oldDoc, fromA, toA) -
+                    countBoundaryPairs(newDoc, fromB, toB);
+            });
+            return count;
+        }
+    });
+
+    function isSurrogatePair(first, second) {
+        return first >= 0xD800 && first <= 0xDBFF && second >= 0xDC00 && second <= 0xDFFF;
+    }
+
+    function countDocumentCodePoints(doc, from = 0, to = doc.length) {
+        let count = to - from;
+        let previous = -1;
+        const cursor = doc.iterRange(from, to);
+        while (!cursor.next().done) {
+            const chunk = cursor.value;
+            for (let i = 0; i < chunk.length; i++) {
+                const current = chunk.charCodeAt(i);
+                if (isSurrogatePair(previous, current)) count--;
+                previous = current;
+            }
+        }
+        return count;
+    }
+
+    function countBoundaryPairs(doc, from, to) {
+        // An empty range has one boundary. A nonempty range has two.
+        return pairAcross(from) + (from === to ? 0 : pairAcross(to));
+
+        function pairAcross(pos) {
+            if (pos === 0 || pos === doc.length) return 0;
+            const pair = doc.sliceString(pos - 1, pos + 1);
+            return Number(isSurrogatePair(pair.charCodeAt(0), pair.charCodeAt(1)));
+        }
+    }
+
+    const inputExtensions = editorExtensions(inputCount, false, () => {
+        inputRevision++;
+        clearOpenedTextFile();
+    });
+    const editorLeft = createEditor(
+        document.getElementById("editor-left"), "汉字转换测试", inputExtensions, inputCount
+    );
+    const editorRight = createEditor(
+        document.getElementById("editor-right"), "", editorExtensions(outputCount, true), outputCount
+    );
+
+    function editorExtensions(counter, readOnly, onDocChanged) {
+        const extensions = [
+            lineNumbers(),
+            keymap.of(readOnly ? defaultKeymap : [...defaultKeymap, ...historyKeymap]),
+            EditorView.lineWrapping,
+            EditorView.editable.of(!readOnly),
+            EditorState.readOnly.of(readOnly),
+            editorCharacterCount,
+            EditorView.updateListener.of(update => {
+                if (!update.docChanged) return;
+                renderCount(counter, update.state);
+                onDocChanged?.();
+            })
+        ];
+        if (!readOnly) extensions.push(history());
+        return extensions;
+    }
+
+    function renderCount(counter, state) {
+        counter.textContent = state.field(editorCharacterCount).toLocaleString();
+    }
+
+    function createEditor(parent, text, extensions, counter) {
+        const state = EditorState.create({doc: text, extensions});
+        renderCount(counter, state);
+        return new EditorView({parent, state});
+    }
+
+    function getEditorText(editor) {
+        return editor.state.doc.toString();
+    }
+
+    function setEditorText(editor, text, annotations) {
+        editor.dispatch({
+            annotations,
+            changes: {
+                from: 0,
+                to: editor.state.doc.length,
+                insert: text
+            }
+        });
+    }
+
+    function setInputEditorText(text) {
+        setEditorText(editorLeft, text, isolateHistory.of("full"));
+    }
+
+    function startInputSession(text) {
+        const state = EditorState.create({doc: text, extensions: inputExtensions});
+        editorLeft.setState(state);
+        inputRevision++;
+        renderCount(inputCount, state);
+        return state;
+    }
+
+    const textFile = document.getElementById("textFile");
+    const textEncoding = document.getElementById("textEncoding");
+    const autoDetectDropEncoding = document.getElementById("autoDetectDropEncoding");
+
+    function decodeTextBytes(bytes, encoding) {
+        if (encoding !== "utf-32le" && encoding !== "utf-32be") {
+            return new TextDecoder(encoding).decode(bytes);
+        }
+
+        const littleEndian = encoding === "utf-32le";
+        const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        let offset = data.byteLength >= 4 && data.getUint32(0, littleEndian) === 0xfeff ? 4 : 0;
+        let text = "";
+        for (; offset + 4 <= data.byteLength; offset += 4) {
+            const codePoint = data.getUint32(offset, littleEndian);
+            if (codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
+                text += "\ufffd";
+            } else {
+                text += String.fromCodePoint(codePoint);
+            }
+        }
+        if (offset !== data.byteLength) {
+            text += "\ufffd";
+        }
+        return text;
+    }
+
+    function refreshOpenedTextFile() {
+        if (!openedTextFileBytes) {
+            return;
+        }
+
+        try {
+            const text = decodeTextBytes(openedTextFileBytes, textEncoding.value);
+            const state = startInputSession(text);
+
+            // CodeMirror collapses CRLF to LF. Keep the file status count for the decoded text.
+            const count = state.field(editorCharacterCount) + (text.length - state.doc.length);
+            out.textContent =
+                `Opened ${openedTextFileName} as ${textEncoding.options[textEncoding.selectedIndex].text} ` +
+                `(${count.toLocaleString()} characters).`;
+        } catch (err) {
+            out.textContent =
+                `Failed to decode file as ${textEncoding.value}: ${err instanceof Error ? err.message : err}`;
+            console.error(err);
+        }
+    }
+
+    document.getElementById("openFileBtn").onclick = () => {
+        textFile.click();
+    };
+
+    const pdfExtraction = createPdfExtraction();
+    let openFileRequest = 0;
+
+    async function openTextFile(file) {
+        if (!file) return;
+        const documentFormat = /\.(epub|docx|odt)$/i.exec(file.name)?.[1].toLowerCase();
+        const isPdf = /\.pdf$/i.test(file.name);
+        if (isPdf && pdfExtraction.busy) {
+            out.textContent = "Another PDF operation is already running.";
+            return;
+        }
+        const request = ++openFileRequest;
+        const revision = inputRevision;
+        const page = pageRevision;
+        const isCurrent = () => request === openFileRequest && revision === inputRevision && page === pageRevision;
+        const job = isPdf ? new AbortController() : null;
+
+        function showOpenedDocument(text) {
+            if (!isCurrent()) return;
+            clearOpenedTextFile();
+            const state = startInputSession(text);
+            const count = state.field(editorCharacterCount) + (text.length - state.doc.length);
+            openedFileName.textContent = file.name;
+            out.textContent = `Opened ${file.name} (${count.toLocaleString()} characters).`;
+        }
+
+        try {
+            if (isPdf) {
+                await pdfExtraction.process(file, false, (text, {signal}) => {
+                    signal.throwIfAborted();
+                    showOpenedDocument(text);
+                }, job);
+                return;
+            }
+            if (!documentFormat && !/\.(txt|md)$/i.test(file.name)) {
+                throw new Error("Select a TXT, Markdown, EPUB, DOCX, ODT, or PDF file.");
+            }
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            if (!isCurrent()) return;
+            if (documentFormat) {
+                const helper = await loadDocumentExtractor();
+                if (!isCurrent()) return;
+                showOpenedDocument(helper[`extract_${documentFormat}`](bytes));
+                return;
+            }
+            openedTextFileName = file.name;
+            openedTextFileBytes = bytes;
+            openedFileName.textContent = file.name;
+            const detected = detectCjkEncoding(bytes);
+            if (detected.detected) textEncoding.value = detected.encoding;
+            refreshOpenedTextFile();
+        } catch (error) {
+            if (isCurrent()) out.textContent = job?.signal.aborted
+                ? "PDF extraction cancelled."
+                : `Failed to open ${file.name}: ${error.message ?? error}`;
+        }
+    }
+
+    textFile.addEventListener("change", () => {
+        const file = textFile.files?.[0];
+        textFile.value = "";
+        void openTextFile(file);
+    });
+    textEncoding.addEventListener("change", refreshOpenedTextFile);
+
+    const dropArea = document.getElementById("dropArea");
+    const dropFile = document.getElementById("dropFile");
+    const dropResult = document.getElementById("dropResult");
+    const dropResultName = document.getElementById("dropResultName");
+    const dropStatus = document.getElementById("dropStatus");
+    let dropDownloadUrl = null;
+    let pageRevision = 0;
+    let documentConversion = null;
+    const cancelDocument = document.getElementById("cancelDocument");
+    cancelDocument.onclick = () => documentConversion?.abort();
+
+    function clearDropDownload() {
+        if (dropDownloadUrl) URL.revokeObjectURL(dropDownloadUrl);
+        dropDownloadUrl = null;
+        dropResultName.textContent = "";
+        dropResult.hidden = true;
+    }
+
+    const documentMimeTypes = new Map([
+        ["docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+        ["xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+        ["pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+        ["odt", "application/vnd.oasis.opendocument.text"],
+        ["ods", "application/vnd.oasis.opendocument.spreadsheet"],
+        ["odp", "application/vnd.oasis.opendocument.presentation"],
+        ["epub", "application/epub+zip"]
+    ]);
+
+    async function convertDroppedFile(file) {
+        if (!file || busy || !cc) return;
+        const dot = file.name.lastIndexOf(".");
+        const format = dot >= 0 ? file.name.slice(dot + 1).toLowerCase() : "";
+        const isPdf = format === "pdf";
+        if (isPdf && pdfExtraction.busy) {
+            dropStatus.hidden = false;
+            dropStatus.textContent = "Another PDF operation is already running.";
+            return;
+        }
+        setBusy(true);
+        clearDropDownload();
+        dropStatus.hidden = false;
+        dropStatus.textContent = `Converting ${file.name}…`;
+        const revision = pageRevision;
+        const isOffice = documentMimeTypes.has(format);
+        const isText = format === "txt" || format === "md";
+        const job = isOffice || isPdf ? new AbortController() : null;
+        documentConversion = job;
+        cancelDocument.hidden = !isOffice;
+        try {
+            // The shared busy guard keeps this converter's configuration,
+            // Preserve IDS setting, and dictionary snapshot fixed until completion.
+            const converter = cc;
+            const backendName = activeBackend;
+            const config = converter.getConfig();
+            const punctuation = punctuationInput.checked;
+            const preserve = converter.getPreserveIds();
+            const rename = convertFilename.checked;
+            const detect = autoDetectDropEncoding.checked;
+            const selectedEncoding = textEncoding.value;
+
+            async function publish(converted, conversionMs, {encodingStatus, extractionMs} = {}) {
+                if (revision !== pageRevision) return;
+                job?.signal.throwIfAborted();
+                const originalStem = file.name.slice(0, dot);
+                const stem = rename ? await converter.convert(originalStem, punctuation) : originalStem;
+                if (rename) validateFilenameStem(stem);
+                const filename = `${stem}_converted${isPdf ? ".txt" : file.name.slice(dot)}`;
+                if (revision !== pageRevision) return;
+                job?.signal.throwIfAborted();
+                const blob = new Blob([converted], {type: isOffice ? documentMimeTypes.get(format) : format === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8"});
+                dropDownloadUrl = URL.createObjectURL(blob);
+                dropResultName.textContent = filename;
+                dropResult.hidden = false;
+                dropStatus.textContent = [
+                    `Backend: ${backendName}`,
+                    `Config: ${config}`,
+                    `Punctuation: ${punctuation ? "enabled" : "disabled"} · Preserve IDS: ${preserve ? "enabled" : "disabled"}`,
+                    isOffice || isPdf ? `Format: ${format.toUpperCase()}` : encodingStatus,
+                    `Input size: ${file.size.toLocaleString()} bytes`,
+                    `Output size: ${blob.size.toLocaleString()} bytes${isOffice ? "" : " (UTF-8)"}`,
+                    ...(isPdf ? [`Extraction time: ${extractionMs.toFixed(2)} ms`] : []),
+                    `Conversion time: ${conversionMs.toFixed(2)} ms`
+                ].join("\n");
+            }
+
+            if (isPdf) {
+                const extractionStart = performance.now();
+                await pdfExtraction.process(file, true, async (text, {signal, stage, synchronousStage}) => {
+                    const extractionMs = performance.now() - extractionStart;
+                    if (backendName === "WebGPU") {
+                        stage("Converting with WebGPU…");
+                    } else {
+                        await synchronousStage("Converting with OpenCC CPU…");
+                    }
+                    signal.throwIfAborted();
+                    if (revision !== pageRevision) return;
+                    const start = performance.now();
+                    const converted = backendName === "WebGPU"
+                        ? await converter.convert(text, punctuation)
+                        : converter.convert(text, punctuation);
+                    await publish(converted, performance.now() - start, {extractionMs});
+                }, job);
+                return;
+            }
+
+            if (!isOffice && !isText) {
+                throw new Error("Select a DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, TXT, MD, or PDF file.");
+            }
+            if (isOffice && file.size > maxOfficeInputBytes()) {
+                throw new Error(`${format.toUpperCase()} exceeds the browser's ${maxOfficeInputBytes() / (1024 * 1024)} MiB input limit.`);
+            }
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            if (revision !== pageRevision) return;
+            job?.signal.throwIfAborted();
+            let encodingStatus;
+            let input = bytes;
+            if (!isOffice) {
+                const detected = detect ? detectCjkEncoding(bytes) : null;
+                const encoding = detected?.detected ? detected.encoding : selectedEncoding;
+                input = decodeTextBytes(bytes, encoding);
+                encodingStatus = `Input encoding: ${encoding} (${detected?.detected ? "detected" : detect ? "selected fallback" : "selected"})`;
+            }
+            const start = performance.now();
+            const converted = isOffice
+                ? backendName === "WebGPU"
+                    ? await converter.convertOfficeBytes(
+                        input, format, punctuation, true, job.signal,
+                        format === "epub" || format === "xlsx"
+                    )
+                    : await converter.convertOfficeBytes(input, format, punctuation, true, job.signal)
+                : backendName === "WebGPU"
+                    ? await converter.convert(input, punctuation)
+                    : converter.convert(input, punctuation);
+            const conversionMs = performance.now() - start;
+            if (revision !== pageRevision) return;
+            job?.signal.throwIfAborted();
+            await publish(converted, conversionMs, {encodingStatus});
+        } catch (error) {
+            if (revision === pageRevision) {
+                dropStatus.textContent = job?.signal.aborted
+                    ? `${format.toUpperCase()} conversion cancelled.`
+                    : `File conversion failed for ${file.name}: ${error.message ?? error}`;
+            }
+        } finally {
+            documentConversion = null;
+            cancelDocument.hidden = true;
+            setBusy(false);
+        }
+    }
+
+    textDrop.onclick = () => {
+        if (!busy && cc) dropFile.click();
+    };
+    dropFile.onchange = () => {
+        const file = dropFile.files?.[0];
+        dropFile.value = "";
+        void convertDroppedFile(file);
+    };
+    dropArea.ondragover = event => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = busy || !cc ? "none" : "copy";
+        if (!busy && cc) textDrop.classList.add("dragover");
+    };
+    dropArea.ondragleave = () => textDrop.classList.remove("dragover");
+    dropArea.ondrop = event => {
+        event.preventDefault();
+        textDrop.classList.remove("dragover");
+        void convertDroppedFile(event.dataTransfer.files[0]);
+    };
+
+    document.getElementById("dropDownloadBtn").onclick = () => {
+        if (!dropDownloadUrl) return;
+        const link = document.createElement("a");
+        link.href = dropDownloadUrl;
+        link.download = dropResultName.textContent;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    };
+
+    window.addEventListener("pagehide", () => {
+        pageRevision++;
+        pdfExtraction.cancel();
+        documentConversion?.abort();
+        clearDropDownload();
+        dropStatus.hidden = true;
+        clearOutputDownload();
+    });
+
+    function repairGbMojibake(text) {
+        const normalized = text.normalize("NFC");
+
+        const cp1252 = new Map([
+            [0x20AC, 0x80], [0x201A, 0x82], [0x0192, 0x83], [0x201E, 0x84],
+            [0x2026, 0x85], [0x2020, 0x86], [0x2021, 0x87], [0x02C6, 0x88],
+            [0x2030, 0x89], [0x0160, 0x8A], [0x2039, 0x8B], [0x0152, 0x8C],
+            [0x017D, 0x8E], [0x2018, 0x91], [0x2019, 0x92], [0x201C, 0x93],
+            [0x201D, 0x94], [0x2022, 0x95], [0x2013, 0x96], [0x2014, 0x97],
+            [0x02DC, 0x98], [0x2122, 0x99], [0x0161, 0x9A], [0x203A, 0x9B],
+            [0x0153, 0x9C], [0x017E, 0x9E], [0x0178, 0x9F]
+        ]);
+
+        const bytes = Uint8Array.from([...normalized], ch => {
+            const cp = ch.codePointAt(0);
+
+            if (cp <= 0xff)
+                return cp;
+
+            const byte = cp1252.get(cp);
+            if (byte !== undefined)
+                return byte;
+
+            throw new Error(
+                `Cannot recover byte from U+${cp.toString(16).toUpperCase()}`
+            );
+        });
+
+        return new TextDecoder("gb18030", {fatal: true}).decode(bytes);
+    }
+
+    function clearOutputDownload() {
+        if (outputDownloadUrl) {
+            URL.revokeObjectURL(outputDownloadUrl);
+        }
+
+        outputDownloadUrl = null;
+        outputDownloadLink.removeAttribute("href");
+        outputDownloadLink.removeAttribute("download");
+        outputDownloadLink.textContent = "";
+        outputDownloadLink.hidden = true;
+    }
+
+    function validateFilenameStem(stem) {
+        if (!stem || /[<>:"/\\|?*\x00-\x1f]/u.test(stem) || /[. ]$/u.test(stem) ||
+            /^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?$/iu.test(stem)) {
+            throw new Error("Converted filename is invalid for Windows.");
+        }
+    }
+
+    async function prepareOutputDownload() {
+        if (busy) return;
+        clearOutputDownload();
+        const text = getEditorText(editorRight);
+        if (!text) {
+            out.textContent = "Download: output is empty.";
+            return;
+        }
+        setBusy(true);
+        try {
+            let name = "opencc_output.txt";
+            if (openedTextFileName && cc && convertFilename.checked) {
+                const dot = openedTextFileName.lastIndexOf(".");
+                const extension = openedTextFileName.slice(dot);
+                const stem = await cc.convert(openedTextFileName.slice(0, dot),
+                    punctuationInput.checked);
+                validateFilenameStem(stem);
+                name = `${stem}_converted${extension}`;
+            }
+            outputDownloadUrl = URL.createObjectURL(new Blob([text], {type: "text/plain;charset=utf-8"}));
+            outputDownloadLink.href = outputDownloadUrl;
+            outputDownloadLink.download = name;
+            outputDownloadLink.textContent = name;
+            outputDownloadLink.hidden = false;
+            out.textContent = `Output ready for download: ${name}`;
+        } catch (error) {
+            out.textContent = `Download failed: ${error.message ?? error}`;
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    document.getElementById("pasteBtn").onclick = async () => {
+        try {
+            const text = await navigator.clipboard.readText();
+            setInputEditorText(text);
+            textEncoding.value = "utf-8";
+            out.textContent = "Pasted clipboard text into input.";
+        } catch (err) {
+            out.textContent = "Paste failed. Browser may have blocked clipboard access.";
+            console.error(err);
+        }
+    };
+
+    document.getElementById("copyBtn").onclick = async () => {
+        try {
+            const text = getEditorText(editorRight);
+            await navigator.clipboard.writeText(text);
+            out.textContent = "Copied output to clipboard.";
+        } catch (err) {
+            out.textContent = "Copy failed. Browser may have blocked clipboard access.";
+            console.error(err);
+        }
+    };
+
+
+    function normalizeInput(normalize) {
+        if (!wasmReady) return;
+        setInputEditorText(normalize(getEditorText(editorLeft)));
+        editorLeft.focus();
+        out.textContent = "Input normalized.";
+    }
+
+    document.getElementById("normalizeBtn").onclick = () => normalizeInput(normalizeCompat);
+    document.getElementById("normalizeExtendedBtn").onclick = () => normalizeInput(normalizeCompatExtended);
+
+    document.getElementById("gbMojibakeBtn").onclick = () => {
+        const text = getEditorText(editorLeft);
+
+        try {
+            const repaired = repairGbMojibake(text);
+
+            if (repaired === text) {
+                out.textContent = "GB Mojibake: nothing to repair.";
+                return;
+            }
+
+            setInputEditorText(repaired);
+            editorLeft.focus();
+
+            out.textContent = "Input repaired from GB Mojibake.";
+        } catch {
+            out.textContent = "GB Mojibake: nothing to repair.";
+        }
+    };
+
+    document.getElementById("clearInputBtn").onclick = () => {
+        startInputSession("");
+        clearOpenedTextFile();
+        textEncoding.value = "utf-8";
+        out.textContent = "Input cleared.";
+    };
+
+    document.getElementById("deTofuBtn").onclick = () => {
+        if (!wasmReady) {
+            out.textContent = "Engine is not loaded yet.";
+            return;
+        }
+
+        const text = getEditorText(editorRight);
+
+        if (!text) {
+            out.textContent = "DeTofu: output is empty.";
+            return;
+        }
+
+        const detofued = detofu(text);
+
+        setEditorText(editorRight, detofued);
+        clearOutputDownload();
+        editorRight.focus();
+
+        out.textContent = "Output processed with DeTofu.";
+    };
+
+    document.getElementById("clearOutputBtn").onclick = () => {
+        setEditorText(editorRight, "");
+        clearOutputDownload();
+        out.textContent = "Output cleared.";
+    };
+
+    downloadOutputBtn.onclick = prepareOutputDownload;
+
+    convertBtn.onclick = async () => {
+        if (!cc || busy) return;
+        setBusy(true);
+        try {
+            const text = getEditorText(editorLeft);
+            const inputCharCount = editorLeft.state.field(editorCharacterCount);
+            const punctuation = punctuationInput.checked;
+            const start = performance.now();
+            const converted = activeBackend === "WebGPU"
+                ? await cc.convert(text, punctuation)
+                : cc.convert(text, punctuation);
+            const conversionMs = performance.now() - start;
+            const outputDoc = editorRight.state.toText(converted);
+            const outputDocCount = countDocumentCodePoints(outputDoc);
+            const outputCharCount = outputDocCount + (converted.length - outputDoc.length);
+            const language = ["Other", "Traditional Chinese", "Simplified Chinese"][cc.zhoCheck(converted)];
+            const throughput = conversionMs > 0 ? inputCharCount / conversionMs / 1000 : 0;
+            out.textContent = [
+                `Backend: ${activeBackend}`,
+                `Config: ${cc.getConfig()}`,
+                `Punctuation: ${punctuation ? "enabled" : "disabled"}`,
+                `Characters processed: ${inputCharCount.toLocaleString()}`,
+                `Output characters: ${outputCharCount.toLocaleString()}`,
+                `Conversion time: ${conversionMs.toFixed(2)} ms`,
+                `Throughput: ${throughput.toFixed(2)}M chars/sec`,
+                `Output language detected: ${language}`
+            ].join("\n");
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            setEditorText(editorRight, outputDoc, replacementCharacterCount.of(outputDocCount));
+            clearOutputDownload();
+        } catch (error) {
+            out.textContent = `${activeBackend} conversion failed: ${error.message ?? error}`;
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    setBusy(false);
+    try {
+        const requested = new URLSearchParams(location.search).get("backend");
+        if (["auto", "gpu", "cpu"].includes(requested)) backend.value = requested;
+        const start = performance.now();
+        await init();
+        wasmMs = performance.now() - start;
+        availableDictionarySlots = getDictionarySlots();
+        for (const config of getConfigs()) {
+            configInput.add(new Option(config, config, false, config === "s2t"));
+        }
+        updateConfigDescription();
+        wasmReady = true;
+        await switchBackend();
+    } catch (error) {
+        backendStatus.textContent = "WASM unavailable";
+        out.textContent = `WASM initialization failed: ${error.message ?? error}`;
+    }
+</script>
+</body>
+</html>
+

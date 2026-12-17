@@ -1,0 +1,23 @@
+{
+  "name": "opencc_webgpu",
+  "type": "module",
+  "description": "OpenCC CPU and WebGPU conversion for browsers",
+  "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/laisuk/opencc_fmmgpu"
+  },
+  "files": [
+    "opencc_webgpu_bg.wasm",
+    "opencc_webgpu.js",
+    "opencc_webgpu.d.ts",
+    "licenses",
+    "RESULTS.md"
+  ],
+  "main": "opencc_webgpu.js",
+  "types": "opencc_webgpu.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
