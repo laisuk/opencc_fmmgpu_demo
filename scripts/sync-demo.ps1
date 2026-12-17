@@ -49,6 +49,7 @@ foreach ($relative in $required) {
 
 $files = @(
     'index.html',
+    'favicon.ico',
     'backend.js',
     'cjkEncodingDetector.js',
     'cpu-profile.html',
