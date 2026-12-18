@@ -21,6 +21,8 @@ also passed. Targeted formatting and strict Clippy checks passed for the browser
 changed core targets. Workspace-wide formatting still flags the existing CLI build script, and
 strict all-target Clippy flags existing CPU benchmark lints.
 
+The SelectivePaged64 release uses 64-scalar replacement pages for STCharacters and Hash for TSCharacters. In a matched desktop Chrome WASM comparison, observed conversion latency and linear-memory capacity were comparable to the previous SelectiveDenseBmp policy. The supplied iPhone Safari HTTPS S2T comparison recorded warm medians of 321 ms for Dense BMP and 312 ms for Paged64 on a 20,297,814-byte corpus. Both reported identical WASM linear-memory capacity. The production package passed all 288 existing WASM CPU parity fixtures.
+
 ## Distribution and initialization
 
 The WASM is **2,976,808 bytes**. It compresses to **1,612,522 bytes with gzip** at level 9 and **1,392,463 bytes with

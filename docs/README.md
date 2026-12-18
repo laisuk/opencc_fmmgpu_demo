@@ -7,6 +7,8 @@ converter. Both use the bundled `OpenCC Flat Dictionary Pack` and support the sa
 The package has no external `OpenCC` runtime dependencies. The optional demo loads CodeMirror from
 esm.sh.
 
+The WASM CPU converter uses `SelectivePaged64` by default, with 64-scalar replacement pages for STCharacters and Hash lookup for TSCharacters. This supports supplementary Unicode scalar acceleration while retaining the existing conversion semantics.
+
 ## Profile serial CPU conversion
 
 Serve `cpu-profile.html` alongside the browser demo to measure large UTF-8

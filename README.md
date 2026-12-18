@@ -5,6 +5,8 @@
 This repository hosts the browser-based demonstration of **OpenCC FMMGPU**, a high-performance Chinese conversion engine
 supporting WASM CPU and WebGPU acceleration.
 
+The WASM CPU backend uses SelectivePaged64 for STCharacters and Hash for TSCharacters, with support for supplementary Unicode scalars.
+
 ## Live Demo
 
 **[Launch OpenCC FMMGPU Demo](https://laisuk.github.io/opencc_fmmgpu_demo/)**
