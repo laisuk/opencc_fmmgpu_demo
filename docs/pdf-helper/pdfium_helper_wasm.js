@@ -1,3 +1,5 @@
+/* @ts-self-types="./pdfium_helper_wasm.d.ts" */
+
 /**
  * Extract plain text from DOCX document bytes.
  * @param {Uint8Array} bytes
