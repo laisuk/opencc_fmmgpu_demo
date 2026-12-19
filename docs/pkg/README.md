@@ -7,7 +7,9 @@ converter. Both use the bundled `OpenCC Flat Dictionary Pack` and support the sa
 The package has no external `OpenCC` runtime dependencies. The optional demo loads CodeMirror from
 esm.sh.
 
-The WASM CPU converter uses `SelectivePaged64` by default, with 64-scalar replacement pages for STCharacters and Hash lookup for TSCharacters. This supports supplementary Unicode scalar acceleration while retaining the existing conversion semantics.
+The WASM CPU converter uses `SelectivePaged64` by default, accelerating STCharacters with 64-scalar replacement pages
+and retaining Hash for TSCharacters. The previous `SelectiveDenseBmp` policy is available with the Cargo feature
+`cpu-selective-dense-bmp` for comparison builds. See the [WASM CPU experiment](../dev-docs/wasm-selective-paged64.md).
 
 ## Profile serial CPU conversion
 

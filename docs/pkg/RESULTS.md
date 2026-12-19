@@ -21,7 +21,10 @@ also passed. Targeted formatting and strict Clippy checks passed for the browser
 changed core targets. Workspace-wide formatting still flags the existing CLI build script, and
 strict all-target Clippy flags existing CPU benchmark lints.
 
-The SelectivePaged64 release uses 64-scalar replacement pages for STCharacters and Hash for TSCharacters. In a matched desktop Chrome WASM comparison, observed conversion latency and linear-memory capacity were comparable to the previous SelectiveDenseBmp policy. The supplied iPhone Safari HTTPS S2T comparison recorded warm medians of 321 ms for Dense BMP and 312 ms for Paged64 on a 20,297,814-byte corpus. Both reported identical WASM linear-memory capacity. The production package passed all 288 existing WASM CPU parity fixtures.
+The subsequent [selective scalar lookup WASM experiment](../dev-docs/wasm-selective-paged64.md) compared matched
+SelectiveDenseBmp and SelectivePaged64 release packages. Desktop Chrome showed similar latency and linear-memory
+capacity. The user-supplied iPhone Safari HTTPS S2T run measured warm medians of 321 ms and 312 ms respectively on a
+20,297,814-byte corpus. SelectivePaged64 is now the CPU default for native and WASM.
 
 ## Distribution and initialization
 
@@ -150,9 +153,9 @@ output matched the WASM CPU reference. FMM medians came from a separate
 timestamped pass.
 
 | Config | Eager exact median / p95 (ms) | Bloom exact median / p95 (ms) | FMM median eager to Bloom (ms) |
-| --- | ---: | ---: | ---: |
-| S2T | 122.9 / 129.4 | 121.3 / 129.7 | 30.8 to 26.8 |
-| S2TWP | 131.1 / 137.3 | 126.1 / 133.6 | 33.2 to 28.2 |
+|--------|------------------------------:|------------------------------:|-------------------------------:|
+| S2T    |                 122.9 / 129.4 |                 121.3 / 129.7 |                   30.8 to 26.8 |
+| S2TWP  |                 131.1 / 137.3 |                 126.1 / 133.6 |                   33.2 to 28.2 |
 
 The earlier S2T p95 increase did not repeat at its original magnitude.
 The paired estimate was +0.3 ms for Bloom, with a 95% block-bootstrap

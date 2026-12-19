@@ -33,9 +33,11 @@ if (new URLSearchParams(location.search).has("variants")) {
 
 async function loadPackage(build, reference = false) {
     if (!build) {
-        return {module: reference
-            ? await import("./profiling-reference/opencc_fmmseg_wasm.js")
-            : await import("./pkg/opencc_webgpu.js")};
+        return {
+            module: reference
+                ? await import("./profiling-reference/opencc_fmmseg_wasm.js")
+                : await import("./pkg/opencc_webgpu.js")
+        };
     }
     const stem = reference ? "opencc_fmmseg_wasm" : "opencc_webgpu";
     const url = name => new URL(`${build.id}/${name}`, variantsRoot);
@@ -153,7 +155,11 @@ form.onsubmit = async event => {
             flatConverter = flatCreated.value;
             flatConverter.setPreserveIds(preserveIds);
             flatRun = await benchmark(flatConverter, flatWasm.memory, input, punctuation, samples, true);
-            result.flat = {version: flat.version(), initMs: flatInitMs, constructorMs: flatCreated.ms, ...flatRun.result};
+            result.flat = {
+                version: flat.version(),
+                initMs: flatInitMs,
+                constructorMs: flatCreated.ms, ...flatRun.result
+            };
             flatConverter.free();
             flatConverter = null;
         }

@@ -4,15 +4,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenCC WASM CPU profiling</title>
 <style>
-    body { color-scheme: light dark; font: 1rem system-ui; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
-    form, label { display: grid; gap: .6rem; }
-    form { margin-block: 1rem; }
-    label:has(input[type=checkbox]) { display: block; }
-    button { width: fit-content; padding: .5rem 1rem; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    body {
+        color-scheme: light dark;
+        font: 1rem system-ui;
+        max-width: 48rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+
+    form, label {
+        display: grid;
+        gap: .6rem;
+    }
+
+    form {
+        margin-block: 1rem;
+    }
+
+    label:has(input[type=checkbox]) {
+        display: block;
+    }
+
+    button {
+        width: fit-content;
+        padding: .5rem 1rem;
+    }
+
+    pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
 </style>
 <h1>OpenCC WASM CPU profiling</h1>
-<p>Use the same UTF-8 file and settings for both converters. The test measures conversion without rendering its output in an editor.</p>
+<p>Use the same UTF-8 file and settings for both converters. The test measures conversion without rendering its output
+    in an editor.</p>
 <form id="profile">
     <label>UTF-8 input file <input name="file" type="file" accept=".txt,.md,text/plain,text/markdown" required></label>
     <label>Configuration <input name="config" value="s2t" required></label>
