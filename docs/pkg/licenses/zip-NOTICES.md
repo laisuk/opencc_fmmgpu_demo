@@ -189,3 +189,14 @@ size accounting and detaches the output. Only the same level reuses the
 encoder. Stored entries may intervene. Decoders remain per entry.
 Regression tests compare fresh streams and cover level changes, Stored
 gaps, reverse reads, aborted writes and empty entries.
+
+### Failed ZIP output cleanup
+
+The writer from opencc_fmmseg 47438643f57d6c099d91536c1a54834f9e1f9666
+now closes after a consuming finish attempt, including a failed one.
+The converter discards incomplete output on stream errors and returns the
+original failure. Ordinary implicit finalization still reports errors.
+The output-limit diagnostic also reproduced on opencc_fmmgpu 1536b61
+with flate2 1.1.11. Tests cover failed writes and the final footer byte.
+The local entry-count check in zip/read.rs uses nested conditions for
+Rust 1.75 compatibility before central-directory allocation.
