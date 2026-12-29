@@ -663,7 +663,7 @@
 
     <section class="panel" aria-label="Status">
         <h3 class="section-heading">Status</h3>
-        <pre id="out" role="status" aria-live="polite">Loading engine...</pre>
+        <pre role="status" aria-live="polite"><span id="versions"></span><span id="helperVersion"></span><span id="out">Loading engine...</span></pre>
     </section>
 </div>
 <script>
@@ -902,8 +902,9 @@
             replacement = null;
             activeBackend = selected.active;
             backendStatus.textContent = activeBackend;
+            document.getElementById("versions").textContent =
+                `opencc_fmmgpu v${version()} · ${activeBackend}\n`;
             out.textContent = [
-                `OpenCC v${version()} · ${activeBackend}`,
                 `WASM initialization: ${wasmMs.toFixed(2)} ms`,
                 `Backend initialization: ${backendMs.toFixed(2)} ms`,
                 selected.fallback ? `WebGPU unavailable: ${selected.fallback.message ?? selected.fallback}` : ""
@@ -1143,6 +1144,10 @@
     document.getElementById("openFileBtn").onclick = () => {
         textFile.click();
     };
+
+    window.addEventListener("document-extractor-ready", event => {
+        document.getElementById("helperVersion").textContent = `pdfium-helper-wasm v${event.detail}\n`;
+    }, {once: true});
 
     const pdfExtraction = createPdfExtraction();
     let openFileRequest = 0;

@@ -11,6 +11,7 @@ export function loadDocumentExtractor() {
         })
         .then(async helper => {
             await helper.default();
+            window.dispatchEvent(new CustomEvent("document-extractor-ready", {detail: helper.version()}));
             return helper;
         })
         .catch(error => {

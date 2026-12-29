@@ -1,8 +1,8 @@
 # Browser document extractor
 
-This directory contains the browser build of `pdfium-helper-wasm` v0.1.1 from the
-[laisuk/pdfium-helper source checkout](https://github.com/laisuk/pdfium-helper/tree/a8efae8015bd62fc9a6d4a7f76bfcb7c14255b4c/crates/pdfium-helper-wasm)
-at revision `a8efae8015bd62fc9a6d4a7f76bfcb7c14255b4c` with the local v0.1.1 version bump. Its EPUB, DOCX, and ODT
+This directory contains the browser build of `pdfium-helper-wasm` v0.1.3 from the
+[laisuk/pdfium-helper source checkout](https://github.com/laisuk/pdfium-helper/tree/26bf8d181d93c0f9891538f3681c8f2fb115eab5/crates/pdfium-helper-wasm)
+at revision `26bf8d181d93c0f9891538f3681c8f2fb115eab5`. Its EPUB, DOCX, and ODT
 exports use the shared `opencc-office-converter` extractor.
 
 To refresh the assets, build a pinned helper checkout with the WebAssembly target
@@ -24,10 +24,10 @@ license and dependency notices when updating the package.
 
 | Asset                        | SHA-256                                                            |
 |------------------------------|--------------------------------------------------------------------|
-| `pdfium_helper_wasm.js`      | `9d95670971c9b0e87eab51290addf9a5a8c7d21ba8b83b945d93e7783b67508f` |
-| `pdfium_helper_wasm_bg.wasm` | `ec1d859c0743f3f9acc128b2268fce6867242d6d894c7cc53bcfb6a8f212ee0c` |
+| `pdfium_helper_wasm.js`      | `457d0e7c2ddec1d877e097d663132ab82c5b8ad5086a40e1b00c24c633f1b3b8` |
+| `pdfium_helper_wasm_bg.wasm` | `f091dc45a510e5582e9f73cdb273734052f36ac99a1052349c348ce768fd309d` |
 
-The v0.1.1 generated helper pair was copied byte-for-byte from the local pdfium-helper build. Dependency notices were refreshed for this version.
+The v0.1.3 generated helper pair was copied byte-for-byte from the local pdfium-helper build.
 The application-side extraction controller and heading validator derive from
 that demo's PDF integration in `0ce32d13000512e49faf2556ca06192444573040`.
 The controller now awaits the caller and can use its job cancellation signal.
